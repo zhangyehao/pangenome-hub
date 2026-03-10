@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>论文集合 - 泛基因组知识枢纽</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <meta name="description" content="泛基因组研究论文集合，包含 DOI、标题、摘要信息">
+</head>
+<body>
+  <header>
+    <h1>📄 论文集合</h1>
+    <p>Papers Collection - 最新研究文献</p>
+  </header>
+
+  <nav>
+    <ul>
+      <li><a href="/">📚 知识库</a></li>
+      <li><a href="/papers.html" class="active">📄 论文集合</a></li>
+      <li><a href="/tools.html">🛠️ 工具</a></li>
+    </ul>
+  </nav>
+
+  <div class="container">
+    <!-- 筛选和排序 -->
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="搜索论文标题或摘要...">
+      <button onclick="searchPapers()">🔍 搜索</button>
+      <select id="sortSelect" onchange="sortPapers()" style="padding: 0.75rem; border: 2px solid var(--border-color); border-radius: 8px; font-size: 1rem;">
+        <option value="newest">📅 最新优先</option>
+        <option value="oldest">📅 最早优先</option>
+        <option value="title">🔤 标题排序</option>
+      </select>
+    </div>
+
+    <!-- 导出按钮 -->
+    <div style="margin-bottom: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
+      <button onclick="exportPapers('json')" style="padding: 0.5rem 1rem; background: var(--secondary-color); color: white; border: none; border-radius: 6px; cursor: pointer;">
+        📥 导出 JSON
+      </button>
+      <button onclick="exportPapers('csv')" style="padding: 0.5rem 1rem; background: var(--secondary-color); color: white; border: none; border-radius: 6px; cursor: pointer;">
+        📥 导出 CSV
+      </button>
+      <span id="paperStats" style="color: var(--text-secondary); align-self: center;"></span>
+    </div>
+
+    <!-- 论文列表 -->
+    <div class="paper-list" id="paperList">
+      <div class="loading">加载中</div>
+    </div>
+  </div>
+
+  <footer>
+    <p>泛基因组知识枢纽 © 2025-2026 | 每三天自动更新</p>
+    <p style="margin-top: 0.5rem;">
+      <a href="https://github.com" target="_blank" style="color: var(--primary-color);">GitHub</a>
+      ·
+      <a href="/api/papers" target="_blank" style="color: var(--primary-color);">API</a>
+    </p>
+  </footer>
+
+  <script>
+    let allPapers = [];
+    let filteredPapers = [];
+
+    // 加载论文
+    async function loadPapers() {
+      try {
+        const res = await fetch('/api/papers');
+        allPapers = await res.json();
+        filteredPapers = [...allPapers];
+        
+        document.getElementById('paperStats').textContent = `共 ${allPapers.length} 篇论文`;
+        renderPapers();
+      } catch (e) {
+        console.error('加载论文失败:', e);
+        document.getElementById('paperList').innerHTML = 
+          '<div class="empty-state"><p>加载失败，请稍后重试</p></div>';
+      }
+    }
+
+    // 渲染论文列表
+    function renderPapers() {
+      const list = document.getElementById('paperList');
+      
+      if (!filteredPapers || filteredPapers.length === 0) {
+        list.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">📄</div>
+            <p>暂无论文数据</p>
+            <p style="font-size: 0.9rem; margin-top: 0.5rem;">等待首次数据更新...</p>
+          </div>
+        `;
+        return;
+      }
+      
+      list.innerHTML = filteredPapers.map((paper, index) => `
+        <div class="paper-item">
+          <h3>${index + 1}. ${escapeHtml(paper.title || '无标题')}</h3>
+          ${paper.doi ? `<div class="doi">DOI: ${escapeHtml(paper.doi)}</div>` : ''}
+          <p class="abstract">${escapeHtml(paper.abstract || '暂无摘要')}</p>
+          <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+            <span class="tag">${paper.source || 'Unknown'}</span>
+            <span class="date">${formatDate(paper.publishedDate || paper.createdAt)}</span>
+            ${paper.url ? `<a href="${paper.url}" target="_blank" class="link-btn">🔗 原文链接</a>` : ''}
+            ${paper.doi ? `<a href="https://doi.org/${paper.doi}" target="_blank" class="link-btn" style="background: var(--secondary-color);">📐 DOI 链接</a>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // 搜索论文
+    function searchPapers() {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      
+      if (!query) {
+        filteredPapers = [...allPapers];
+      } else {
+        filteredPapers = allPapers.filter(paper => 
+          (paper.title && paper.title.toLowerCase().includes(query)) ||
+          (paper.abstract && paper.abstract.toLowerCase().includes(query)) ||
+          (paper.doi && paper.doi.toLowerCase().includes(query))
+        );
+      }
+      
+      renderPapers();
+    }
+
+    // 排序论文
+    function sortPapers() {
+      const sort = document.getElementById('sortSelect').value;
+      
+      switch (sort) {
+        case 'newest':
+          filteredPapers.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          break;
+        case 'oldest':
+          filteredPapers.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          break;
+        case 'title':
+          filteredPapers.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+          break;
+      }
+      
+      renderPapers();
+    }
+
+    // 导出论文
+    function exportPapers(format) {
+      let content, filename, mimeType;
+      
+      if (format === 'json') {
+        content = JSON.stringify(filteredPapers, null, 2);
+        filename = 'pangenome-papers.json';
+        mimeType = 'application/json';
+      } else if (format === 'csv') {
+        const headers = ['Title', 'DOI', 'Abstract', 'URL', 'Source', 'Date'];
+        const rows = filteredPapers.map(p => [
+          `"${(p.title || '').replace(/"/g, '""')}"`,
+          `"${(p.doi || '').replace(/"/g, '""')}"`,
+          `"${(p.abstract || '').replace(/"/g, '""')}"`,
+          `"${(p.url || '').replace(/"/g, '""')}"`,
+          `"${(p.source || '').replace(/"/g, '""')}"`,
+          `"${formatDate(p.publishedDate || p.createdAt)}"`
+        ]);
+        content = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+        filename = 'pangenome-papers.csv';
+        mimeType = 'text/csv';
+      }
+      
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // 工具函数
+    function escapeHtml(text) {
+      if (!text) return '';
+      return text.replace(/&/g, '&amp;')
+                 .replace(/</g, '&lt;')
+                 .replace(/>/g, '&gt;')
+                 .replace(/"/g, '&quot;');
+    }
+
+    function formatDate(timestamp) {
+      if (!timestamp) return '未知日期';
+      const date = typeof timestamp === 'number' ? new Date(timestamp) : new Date(timestamp);
+      return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+
+    // 页面加载
+    document.addEventListener('DOMContentLoaded', () => {
+      loadPapers();
+      
+      document.getElementById('searchInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') searchPapers();
+      });
+    });
+  </script>
+</body>
+</html>

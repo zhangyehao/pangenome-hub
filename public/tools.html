@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>工具集合 - 泛基因组知识枢纽</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header>
+    <h1>🛠️ 工具集合</h1>
+    <p>Tools Collection - 泛基因组分析软件与资源</p>
+  </header>
+
+  <nav>
+    <ul>
+      <li><a href="/">📚 知识库</a></li>
+      <li><a href="/papers.html">📄 论文集合</a></li>
+      <li><a href="/tools.html" class="active">🛠️ 工具</a></li>
+    </ul>
+  </nav>
+
+  <div class="container">
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="搜索工具...">
+      <button onclick="searchTools()">🔍 搜索</button>
+    </div>
+
+    <div class="card-grid" id="toolsGrid">
+      <div class="loading">加载中</div>
+    </div>
+  </div>
+
+  <footer>
+    <p>泛基因组知识枢纽 © 2025-2026</p>
+  </footer>
+
+  <script>
+    async function loadTools() {
+      try {
+        const res = await fetch('/api/tools');
+        const tools = await res.json();
+        
+        const grid = document.getElementById('toolsGrid');
+        
+        if (!tools || tools.length === 0) {
+          grid.innerHTML = `
+            <div class="empty-state">
+              <div class="icon">🛠️</div>
+              <p>暂无工具数据</p>
+            </div>
+          `;
+          return;
+        }
+        
+        grid.innerHTML = tools.map(tool => `
+          <div class="card">
+            <div class="card-header">
+              <h3>${escapeHtml(tool.name || tool.title || '无名称')}</h3>
+            </div>
+            <div class="card-body">
+              <p>${escapeHtml(tool.description || tool.abstract || '暂无描述')}</p>
+            </div>
+            <div class="card-footer">
+              <span class="tag tool">工具</span>
+              ${tool.url ? `<a href="${tool.url}" target="_blank" class="link-btn">访问工具 →</a>` : ''}
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        console.error('加载工具失败:', e);
+      }
+    }
+
+    function searchTools() {
+      // 简单实现：重新加载并过滤
+      loadTools();
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      return text.replace(/&/g, '&amp;')
+                 .replace(/</g, '&lt;')
+                 .replace(/>/g, '&gt;')
+                 .replace(/"/g, '&quot;');
+    }
+
+    document.addEventListener('DOMContentLoaded', loadTools);
+  </script>
+</body>
+</html>

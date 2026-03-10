@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>泛基因组知识枢纽</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <meta name="description" content="泛基因组研究最新论文、知识和工具聚合平台">
+</head>
+<body>
+  <header>
+    <h1>🌱 泛基因组知识枢纽</h1>
+    <p>Pangenome Knowledge Hub - 追踪前沿研究</p>
+  </header>
+
+  <nav>
+    <ul>
+      <li><a href="/" class="active">📚 知识库</a></li>
+      <li><a href="/papers.html">📄 论文集合</a></li>
+      <li><a href="/tools.html">🛠️ 工具</a></li>
+    </ul>
+  </nav>
+
+  <div class="container">
+    <!-- 统计信息 -->
+    <div class="stats" id="stats">
+      <div class="stat-card">
+        <div class="number" id="paperCount">-</div>
+        <div class="label">📄 论文</div>
+      </div>
+      <div class="stat-card">
+        <div class="number" id="toolCount">-</div>
+        <div class="label">🛠️ 工具</div>
+      </div>
+      <div class="stat-card">
+        <div class="number" id="knowledgeCount">-</div>
+        <div class="label">💡 知识</div>
+      </div>
+      <div class="stat-card">
+        <div class="number" id="updateTime">-</div>
+        <div class="label">🕐 最后更新</div>
+      </div>
+    </div>
+
+    <!-- 搜索框 -->
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="搜索泛基因组相关内容...">
+      <button onclick="searchContent()">🔍 搜索</button>
+    </div>
+
+    <!-- 内容区域 -->
+    <h2 style="margin-bottom: 1.5rem; color: var(--text-primary);">📖 最新知识</h2>
+    <div class="card-grid" id="knowledgeGrid">
+      <div class="loading">加载中</div>
+    </div>
+  </div>
+
+  <footer>
+    <p>泛基因组知识枢纽 © 2025-2026 | 每三天自动更新</p>
+    <p style="margin-top: 0.5rem;">
+      <a href="https://github.com" target="_blank" style="color: var(--primary-color);">GitHub</a>
+      ·
+      <a href="/api/metadata" target="_blank" style="color: var(--primary-color);">API</a>
+    </p>
+  </footer>
+
+  <script>
+    // 加载统计数据
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/metadata');
+        const data = await res.json();
+        
+        document.getElementById('paperCount').textContent = data.paperCount || 0;
+        document.getElementById('toolCount').textContent = data.toolCount || 0;
+        document.getElementById('knowledgeCount').textContent = data.knowledgeCount || 0;
+        
+        if (data.lastUpdate) {
+          const date = new Date(data.lastUpdate);
+          document.getElementById('updateTime').textContent = 
+            date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
+        }
+      } catch (e) {
+        console.error('加载统计失败:', e);
+      }
+    }
+
+    // 加载知识内容
+    async function loadKnowledge() {
+      try {
+        const res = await fetch('/api/knowledge');
+        const items = await res.json();
+        
+        const grid = document.getElementById('knowledgeGrid');
+        
+        if (!items || items.length === 0) {
+          grid.innerHTML = `
+            <div class="empty-state">
+              <div class="icon">🌱</div>
+              <p>暂无知识条目</p>
+              <p style="font-size: 0.9rem; margin-top: 0.5rem;">等待首次数据更新...</p>
+            </div>
+          `;
+          return;
+        }
+        
+        grid.innerHTML = items.slice(0, 12).map(item => `
+          <div class="card">
+            <div class="card-header">
+              <h3>${escapeHtml(item.title || '无标题')}</h3>
+            </div>
+            <div class="card-body">
+              <p>${escapeHtml(item.abstract || item.content || '暂无摘要')}</p>
+            </div>
+            <div class="card-footer">
+              <span class="tag knowledge">知识</span>
+              <span class="date">${formatDate(item.createdAt)}</span>
+              ${item.url ? `<a href="${item.url}" target="_blank" class="link-btn">阅读原文 →</a>` : ''}
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        console.error('加载知识失败:', e);
+        document.getElementById('knowledgeGrid').innerHTML = 
+          '<div class="empty-state"><p>加载失败，请稍后重试</p></div>';
+      }
+    }
+
+    // 搜索功能
+    async function searchContent() {
+      const query = document.getElementById('searchInput').value.trim();
+      if (!query) return;
+      
+      const grid = document.getElementById('knowledgeGrid');
+      grid.innerHTML = '<div class="loading">搜索中</div>';
+      
+      try {
+        const [knowledge, papers, tools] = await Promise.all([
+          fetch('/api/knowledge').then(r => r.json()),
+          fetch('/api/papers').then(r => r.json()),
+          fetch('/api/tools').then(r => r.json())
+        ]);
+        
+        const allItems = [
+          ...(knowledge || []).map(i => ({ ...i, type: 'knowledge' })),
+          ...(papers || []).map(i => ({ ...i, type: 'paper' })),
+          ...(tools || []).map(i => ({ ...i, type: 'tool' }))
+        ];
+        
+        const filtered = allItems.filter(item => 
+          (item.title && item.title.toLowerCase().includes(query.toLowerCase())) ||
+          (item.abstract && item.abstract.toLowerCase().includes(query.toLowerCase()))
+        );
+        
+        if (filtered.length === 0) {
+          grid.innerHTML = '<div class="empty-state"><p>未找到相关内容</p></div>';
+          return;
+        }
+        
+        grid.innerHTML = filtered.slice(0, 12).map(item => `
+          <div class="card">
+            <div class="card-header">
+              <h3>${escapeHtml(item.title || '无标题')}</h3>
+            </div>
+            <div class="card-body">
+              <p>${escapeHtml(item.abstract || item.content || '暂无摘要')}</p>
+            </div>
+            <div class="card-footer">
+              <span class="tag ${item.type}">${getTypeLabel(item.type)}</span>
+              <span class="date">${formatDate(item.createdAt)}</span>
+              ${item.url ? `<a href="${item.url}" target="_blank" class="link-btn">阅读原文 →</a>` : ''}
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        console.error('搜索失败:', e);
+        grid.innerHTML = '<div class="empty-state"><p>搜索失败</p></div>';
+      }
+    }
+
+    // 工具函数
+    function escapeHtml(text) {
+      if (!text) return '';
+      return text.replace(/&/g, '&amp;')
+                 .replace(/</g, '&lt;')
+                 .replace(/>/g, '&gt;')
+                 .replace(/"/g, '&quot;');
+    }
+
+    function formatDate(timestamp) {
+      if (!timestamp) return '';
+      const date = new Date(timestamp);
+      return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+
+    function getTypeLabel(type) {
+      const labels = { paper: '论文', tool: '工具', knowledge: '知识' };
+      return labels[type] || type;
+    }
+
+    // 页面加载时初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      loadStats();
+      loadKnowledge();
+      
+      // 支持回车搜索
+      document.getElementById('searchInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') searchContent();
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "projectName": "泛基因组知识枢纽",
+  "updateInterval": "3 days",
+  "searchTopics": [
+    "pangenome graph",
+    "pangenomics tools",
+    "pangenome assembly",
+    "pan-genome analysis",
+    "pangenome reference",
+    "人类泛基因组",
+    "植物泛基因组",
+    "微生物泛基因组"
+  ],
+  "outputLanguage": "zh-CN",
+  "cacheDir": "./data",
+  "server": {
+    "port": 3000,
+    "host": "0.0.0.0"
+  }
+}

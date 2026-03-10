@@ -1,0 +1,14 @@
+{
+  "name": "pangenome-hub",
+  "version": "1.0.0",
+  "description": "泛基因组知识聚合网站",
+  "main": "src/server/index.js",
+  "scripts": {
+    "start": "node src/server/index.js",
+    "update": "node scripts/update.js",
+    "dev": "node src/server/index.js --dev"
+  },
+  "keywords": ["pangenome", "genomics", "research"],
+  "author": "七七",
+  "license": "MIT"
+}
